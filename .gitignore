@@ -1,0 +1,16 @@
+﻿# Python & virtual environment
+.venv/
+__pycache__/
+*.pyc
+
+# Visual Studio
+.vs/
+*.pyproj.user
+
+# Secrets & credentials
+.env
+*.json
+!config/*.example.json
+
+# Generated synthetic data
+data_gen/output/
