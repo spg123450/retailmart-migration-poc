@@ -1,8 +1,8 @@
 # RetailMart Multi-Warehouse Migration Metadata Framework (POC)
 
-Data Engineering and Metadata Layer for the **AI-Powered Multi-Warehouse Migration Validation & Governance Framework for BigQuery**.
+Data Engineering and Metadata Layer for the **AI-Powered Multi-Warehouse Migration Validation & Governance Framework for BigQuery**
 
-This repository focuses on the **Data Engineering Layer**: synthetic enterprise data generation, source/target warehouse setup (Snowflake to BigQuery), extensible metadata connectors, canonical metadata normalization, a centralized BigQuery metadata repository, and RESTful metadata access APIs. Downstream validation engines, ACL migration, and AI agentic analysis are handled separately.
+This repository implements the **Data Engineering Layer**: synthetic enterprise data generation, source/target warehouse setup (Snowflake to BigQuery), extensible metadata connectors, canonical metadata normalization, a centralized BigQuery metadata repository, and RESTful metadata access APIs. Downstream validation engines, ACL migration, and AI agentic analysis are handled separately.
 
 ---
 
@@ -10,9 +10,15 @@ This repository focuses on the **Data Engineering Layer**: synthetic enterprise 
 
 ### Milestone 1: Workspace Setup & RetailMart Synthetic Dataset (Completed)
 - **Repository & Environment Scaffolding:** Configured a modular Python 3.11+ project structure in Visual Studio with an isolated virtual environment (`.venv`), pinned dependencies (`requirements.txt`), and Git exclusions (`.gitignore`).
-- **Deterministic Synthetic Data Engine (`data_gen/generate_retailmart.py`):** Built a reproducible data generator (`SEED = 42`) using `Pandas`, `NumPy`, and `Faker` that creates a 6-table retail enterprise dataset (**266,000 rows**) with strict primary/foreign key integrity, chronological ordering, and exact integer-cent financial reconciliation.
+- **Deterministic Synthetic Data Engine (`data_gen/generate_retailmart.py`):** Built a reproducible data generator (`SEED = 42`) using `Pandas`, `NumPy`, and `Faker` that creates a 6-table retail enterprise dataset (**266,000 rows**) with primary/foreign key integrity, chronological ordering, and exact integer-cent financial reconciliation.
 - **Controlled Discrepancy Testbed:** Added an optional `--include-dirty` mode that preserves the clean baseline while outputting a mutated target dataset and a machine-readable `discrepancy_manifest.json` covering 6 documented anomalies (`DISC-01` to `DISC-06`: missing rows, unexpected nulls, duplicates, type mismatch, column rename, and financial drift).
-- **Automated Verification (`tests/verify_synthetic_data.py`):** Implemented and passed automated checks verifying exact row counts, nullability rules, referential integrity, financial totals, and timestamp ordering across all 266,000 clean records.
+- **Automated Verification (`tests/verify_synthetic_data.py`):** Verified exact row counts, nullability rules, referential integrity, financial totals, and timestamp ordering across all 266,000 clean records.
+
+### Milestone 2: Common Metadata Model & Normalization Engine (Completed)
+- **Canonical Metadata Schemas (`connectors/models.py`):** Defined Pydantic v2 models (`ExtractionRun`, `DatabaseMetadata`, `SchemaMetadata`, `TableMetadata`, `ColumnMetadata`, and `NormalizedMetadataBundle`) that standardize cross-warehouse structure while preserving original platform identifiers, precision/scale, and data types.
+- **Base Connector Contract (`connectors/base.py`):** Created the abstract `BaseMetadataConnector` interface (`connect`, `extract_tables`, `extract_columns`, `disconnect`, `extract_all`) to enforce extraction-only separation of concerns and support future warehouse connectors.
+- **Metadata Normalization Layer (`normalizer/metadata_normalizer.py`):** Built `MetadataNormalizer` to standardize identifier casing, parse warehouse nullability flags (`YES`/`NO`, `NULLABLE`/`REQUIRED`), reconstruct parameterized Snowflake types (such as `NUMBER(18,0)`), and classify platform types into `NormalizedTypeFamily` buckets without discarding original source types.
+- **Offline Verification (`tests/test_metadata_models.py`, `tests/test_normalizer.py`):** Validated schema constraints, error rejection, and cross-platform type alignment between Snowflake and BigQuery metadata payloads.
 
 ### RetailMart Dataset Summary
 | Table | Rows | Key Relationships & Characteristics |
@@ -36,12 +42,19 @@ retailmart-migration-poc/
 │   ├── generate_retailmart.py       # Synthetic data & discrepancy generator (implemented)
 │   └── output/                      # Local CSV outputs (git-ignored)
 ├── sql/                             # Snowflake & BigQuery DDLs (upcoming)
-├── connectors/                      # Snowflake & BigQuery metadata connectors (upcoming)
-├── normalizer/                      # Canonical metadata normalization layer (upcoming)
+├── connectors/
+│   ├── __init__.py
+│   ├── base.py                      # Abstract BaseMetadataConnector contract (implemented)
+│   └── models.py                    # Canonical Pydantic v2 metadata models (implemented)
+├── normalizer/
+│   ├── __init__.py
+│   └── metadata_normalizer.py       # Cross-warehouse metadata normalizer (implemented)
 ├── repository/                      # BigQuery metadata repository loader (upcoming)
 ├── api/                             # FastAPI metadata access service (upcoming)
 ├── tests/
-│   └── verify_synthetic_data.py     # Automated data integrity checks (implemented)
+│   ├── verify_synthetic_data.py     # Synthetic data integrity checks (implemented)
+│   ├── test_metadata_models.py      # Common metadata model verification (implemented)
+│   └── test_normalizer.py           # Offline normalizer verification (implemented)
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -49,15 +62,15 @@ retailmart-migration-poc/
 
 ---
 
-## Tech Stack (Active)
+## Tech Stack (Active & Planned)
 - **Language & Runtime:** Python 3.11+
-- **Data Generation:** Pandas, NumPy, Faker
+- **Data Generation & Validation:** Pandas, NumPy, Faker, Pydantic v2
 - **Development Tools:** Visual Studio, Git
-- **Planned Cloud & API Stack:** Snowflake, Google Cloud Platform (BigQuery, Cloud Storage, IAM), Pydantic, FastAPI, Uvicorn
+- **Planned Cloud & API Stack:** Snowflake (`snowflake-connector-python`), Google Cloud Platform (BigQuery, `google-cloud-bigquery`, Cloud Storage, IAM), FastAPI, Uvicorn
 
 ---
 
-## Quick Start (Current Milestone)
+## Quick Start & Verification
 
 1. **Activate the virtual environment:**
    ```powershell
@@ -67,22 +80,23 @@ retailmart-migration-poc/
    ```powershell
    pip install -r requirements.txt
    ```
-3. **Generate the RetailMart datasets (clean + controlled dirty):**
+3. **Generate and verify the RetailMart datasets (Task 1):**
    ```powershell
    python data_gen/generate_retailmart.py --include-dirty
-   ```
-4. **Run the data integrity verification suite:**
-   ```powershell
    python tests/verify_synthetic_data.py
    ```
-   Expected result: `ALL CHECKS PASSED: 266,000 rows verified (counts, nulls, FKs, finance, timestamps).`
+4. **Verify the Common Metadata Model and Normalizer (Tasks 5 & 8):**
+   ```powershell
+   python tests/test_metadata_models.py
+   python tests/test_normalizer.py
+   ```
 
 ---
 
 ## Implementation Roadmap
 - [x] **Task 1:** Workspace scaffolding & RetailMart synthetic data generation
-- [ ] **Task 5:** Common metadata model & base connector interface *(Next)*
-- [ ] **Task 8:** Metadata normalization layer
-- [ ] **Tasks 6 & 7:** Snowflake and BigQuery metadata connectors
+- [x] **Task 5:** Common metadata model & base connector interface
+- [x] **Task 8:** Metadata normalization layer
+- [ ] **Tasks 6 & 7:** Snowflake and BigQuery metadata connectors *(Next)*
 - [ ] **Tasks 2, 3, 4 & 9:** GCP/Snowflake environment setup, DDLs, and data loading
 - [ ] **Tasks 10 & 11:** BigQuery repository loader and FastAPI metadata service
